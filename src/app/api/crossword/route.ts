@@ -12,7 +12,7 @@ function stripCodeFences(raw: string): string {
 }
 
 async function callGemini(apiKey: string, topic: string) {
-  const models = ["gemini-2.5-flash", "gemini-2.0-flash"];
+  const models = ["gemini-3.8-flash", "gemini-2.5-flash"];
 
   const systemPrompt = `You are an educational crossword puzzle designer.
 Given ANY topic (written in English, Polish, or any other language), generate an ENGLISH crossword word list to help the user learn key facts about that topic.
@@ -120,7 +120,6 @@ export async function POST(req: NextRequest) {
     clientApiKey ||
     (serverKey && serverKey !== "your_gemini_api_key_here" ? serverKey : "");
 
-  // 1. If we have a Gemini API key, generate dynamically for ANY topic!
   if (effectiveKey) {
     const aiResult = await callGemini(effectiveKey, topic);
     if (aiResult.ok) {
@@ -132,7 +131,6 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // If API key failed, check if there's a matching demo topic, otherwise return real error!
     const demo = matchDemoTopic(topic);
     if (demo) {
       return NextResponse.json({
@@ -151,7 +149,6 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // 2. No API key configured: serve matching starter demo or clearly explain how to enable custom topics
   const demo = matchDemoTopic(topic);
   if (demo) {
     return NextResponse.json({
