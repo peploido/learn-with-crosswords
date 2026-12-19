@@ -42,15 +42,21 @@ export async function POST(req: NextRequest) {
 The user is currently solving a crossword about: "${topic}".
 Answer in English in exactly 2 to 3 crisp, engaging sentences that add memorable extra context without spoiling unanswered crossword words unless the user explicitly asks.`;
 
+  // Drop leading assistant/welcome messages so contents always starts with a "user" turn
+  const firstUserIdx = history.findIndex((m) => m.role === "user");
+  const validHistory = firstUserIdx >= 0 ? history.slice(firstUserIdx) : [];
+
   const contents = [
-    ...history.map((m) => ({
+    ...validHistory.map((m) => ({
       role: m.role === "assistant" ? "model" : "user",
       parts: [{ text: m.content }],
     })),
     { role: "user", parts: [{ text: message }] },
   ];
 
-  const models = ["gemini-2.5-flash", "gemini-2.0-flash"];
+  const models = ["gemini-3.8-flash", "gemini-2.5-flash"];
+  let lastError = "";
+
   for (const model of models) {
     try {
       const response = await fetch(
@@ -70,19 +76,24 @@ Answer in English in exactly 2 to 3 crisp, engaging sentences that add memorable
         }
       );
 
-      if (!response.ok) continue;
+      if (!response.ok) {
+        const errText = await response.text().catch(() => "");
+        lastError = `${model} HTTP ${response.status}: ${errText.slice(0, 140)}`;
+        continue;
+      }
+
       const data = await response.json();
       const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
       if (reply) {
-        return NextResponse.json({ reply, source: "gemini" });
+        return NextResponse.json({ reply, source: "gemini", model });
       }
-    } catch {
-      // try next model
+    } catch (e) {
+      lastError = e instanceof Error ? e.message : String(e);
     }
   }
 
   return NextResponse.json({
-    reply: `I couldn't reach Gemini right now—please double-check your GEMINI_API_KEY and try again!`,
+    reply: `AI Tutor error (${lastError || "connection failed"}). Please try again!`,
     source: "fallback",
   });
 }
