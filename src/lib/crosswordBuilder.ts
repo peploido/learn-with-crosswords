@@ -27,25 +27,23 @@ export interface CrosswordGrid {
 }
 
 export function normalizeWord(raw: string): string {
-  return raw.toUpperCase().replace(/[^A-Z]/g, "");
+  return raw
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toUpperCase()
+    .replace(/[^A-Z]/g, "");
 }
 
-/**
- * Simple deterministic greedy crossword layout engine.
- * Places the longest word horizontally in the center, then intersects
- * subsequent words wherever a matching letter is found without colliding.
- */
 export function buildCrossword(rawInputs: ClueInput[]): CrosswordGrid {
   const cleaned = rawInputs
     .map((item) => ({
-      answer: normalizeWord(item.answer),
-      clue: item.clue.trim(),
+      answer: normalizeWord(item.answer || ""),
+      clue: (item.clue || "").trim(),
       funFact: item.funFact?.trim(),
     }))
-    .filter((item) => item.answer.length >= 3 && item.answer.length <= 14)
+    .filter((item) => item.answer.length >= 3 && item.answer.length <= 15 && item.clue.length > 0)
     .sort((a, b) => b.answer.length - a.answer.length);
 
-  // Deduplicate answers
   const unique: ClueInput[] = [];
   const seen = new Set<string>();
   for (const item of cleaned) {
@@ -55,7 +53,7 @@ export function buildCrossword(rawInputs: ClueInput[]): CrosswordGrid {
     }
   }
 
-  const SIZE = 25;
+  const SIZE = 29;
   const board: Array<Array<string | null>> = Array.from({ length: SIZE }, () =>
     Array.from({ length: SIZE }, () => null)
   );
@@ -90,7 +88,6 @@ export function buildCrossword(rawInputs: ClueInput[]): CrosswordGrid {
         if (current !== word[i]) return false;
         intersections++;
       } else {
-        // Ensure no parallel touching neighbors
         if (dir === "across") {
           if (board[r - 1][c] !== null || board[r + 1][c] !== null) return false;
         } else {
@@ -117,43 +114,45 @@ export function buildCrossword(rawInputs: ClueInput[]): CrosswordGrid {
     });
   }
 
-  // Place first word horizontally in center
   if (unique.length > 0) {
     const first = unique[0];
     const startCol = Math.floor((SIZE - first.answer.length) / 2);
     placeWord(first, Math.floor(SIZE / 2), startCol, "across");
   }
 
-  // Try to place remaining words by intersecting existing letters
-  for (let wIdx = 1; wIdx < unique.length; wIdx++) {
-    const item = unique[wIdx];
-    let didPlace = false;
+  // Two passes so words that couldn't intersect in pass 1 can intersect newly placed words in pass 2
+  const remaining = unique.slice(1);
+  for (let pass = 0; pass < 2; pass++) {
+    for (let idx = remaining.length - 1; idx >= 0; idx--) {
+      const item = remaining[idx];
+      let didPlace = false;
 
-    for (const existing of placed) {
-      if (didPlace) break;
-      const tryDir: "across" | "down" = existing.direction === "across" ? "down" : "across";
-
-      for (let i = 0; i < existing.answer.length; i++) {
+      for (const existing of placed) {
         if (didPlace) break;
-        const exR = existing.direction === "across" ? existing.row : existing.row + i;
-        const exC = existing.direction === "across" ? existing.col + i : existing.col;
-        const ch = existing.answer[i];
+        const tryDir: "across" | "down" = existing.direction === "across" ? "down" : "across";
 
-        for (let j = 0; j < item.answer.length; j++) {
-          if (item.answer[j] !== ch) continue;
-          const r = tryDir === "across" ? exR : exR - j;
-          const c = tryDir === "across" ? exC - j : exC;
-          if (canPlace(item.answer, r, c, tryDir)) {
-            placeWord(item, r, c, tryDir);
-            didPlace = true;
-            break;
+        for (let i = 0; i < existing.answer.length; i++) {
+          if (didPlace) break;
+          const exR = existing.direction === "across" ? existing.row : existing.row + i;
+          const exC = existing.direction === "across" ? existing.col + i : existing.col;
+          const ch = existing.answer[i];
+
+          for (let j = 0; j < item.answer.length; j++) {
+            if (item.answer[j] !== ch) continue;
+            const r = tryDir === "across" ? exR : exR - j;
+            const c = tryDir === "across" ? exC - j : exC;
+            if (canPlace(item.answer, r, c, tryDir)) {
+              placeWord(item, r, c, tryDir);
+              remaining.splice(idx, 1);
+              didPlace = true;
+              break;
+            }
           }
         }
       }
     }
   }
 
-  // Compute tight bounding box
   let minR = SIZE, maxR = 0, minC = SIZE, maxC = 0;
   for (const p of placed) {
     minR = Math.min(minR, p.row);
@@ -165,7 +164,6 @@ export function buildCrossword(rawInputs: ClueInput[]): CrosswordGrid {
   const rows = placed.length > 0 ? maxR - minR + 1 : 0;
   const cols = placed.length > 0 ? maxC - minC + 1 : 0;
 
-  // Normalize positions & assign clue numbers
   const sorted = [...placed].sort((a, b) => a.row - b.row || a.col - b.col);
   const startNumbers = new Map<string, number>();
   let nextNum = 1;

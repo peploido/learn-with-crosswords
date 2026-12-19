@@ -1,27 +1,16 @@
-# Learn with Crosswords 🧩✨
+# Learn with Crosswords 🧩✨ (v2)
 
 An AI-powered interactive crossword generator and micro-tutor built as a portfolio project for an **AI Product Manager**.
 
-Type any topic (e.g., *Partitions of Poland*, *Twilight movie*, *Harry Potter books*, *Space Exploration*), solve a real intersecting crossword with keyboard or mouse, ask for **Hints** when stuck, and chat with the **AI Tutor** to get 2 extra sentences of context on any clue or concept.
+Type **any topic** (in English or Polish), solve a real intersecting crossword with keyboard or mouse, ask for **Hints** when stuck, and chat with the **AI Tutor** for 2 extra sentences of context on any clue or concept.
 
-## ✨ Key Features
-- **AI Crossword Generation (`POST /api/crossword`):** Uses **Gemini API** (`gemini-2.5-flash`) with **Structured JSON Output** to produce 8–10 clean, single-word answers and educational clues.
-- **Real Intersecting Grid Algorithm (`src/lib/crosswordBuilder.ts`):** Client-side layout engine that places words Across and Down on a dynamic grid so they genuinely intersect.
-- **Full Keyboard & Mouse Controls:** Click any cell, toggle Across/Down, type letters (auto-advance), Backspace, and arrow keys navigation.
-- **Hint System:** Reveal a single letter (*Hint Letter*) or check your whole puzzle (*Check Grid*) whenever you get stuck.
-- **Contextual AI Tutor Chat (`POST /api/chat`):** Side panel chat that answers follow-up questions about the topic—or explains any clue in **2–3 concise sentences** when you click the ✨ *Tell me more* button.
-- **Zero-Config Fallback:** Works out of the box without an API key using curated demo crosswords for *Harry Potter Books*, *Twilight Movie*, and *Partitions of Poland*.
+## ✨ What's New in v2
+- **Reliable Dynamic Generation (`POST /api/crossword`):** Uses Gemini Structured JSON Schema with automatic model fallback (`gemini-2.5-flash` -> `gemini-2.0-flash`), markdown-fence stripping, and `force-dynamic` so Vercel never caches responses.
+- **Clear Status & Optional Browser API Key:** If `GEMINI_API_KEY` is missing on Vercel, the app tells you clearly instead of silently falling back—and lets you paste a key directly in the ⚙️ **API Key** modal to test live generation immediately.
+- **Fresh Starter Topics:** Ancient Egypt, Italian Cuisine, Space Exploration, Ocean Wonders, and World Capitals.
 
 ## 🚀 Deploy to Vercel
 1. Push this repository to GitHub.
-2. Go to [vercel.com](https://vercel.com) → **Add New → Project** → import your repo.
-3. Add Environment Variable: `GEMINI_API_KEY` (free from [Google AI Studio](https://aistudio.google.com/)).
-4. Click **Deploy**!
-
-## 💻 Local Development
-```bash
-npm install
-cp .env.example .env.local
-npm run dev
-```
-Open [http://localhost:3000](http://localhost:3000).
+2. Import on [vercel.com](https://vercel.com) -> **Add New -> Project**.
+3. Go to **Settings -> Environment Variables** and add `GEMINI_API_KEY` (from [Google AI Studio](https://aistudio.google.com/)).
+4. **Important:** If you add the key after the first deploy, click **Redeploy** so the serverless functions pick it up.

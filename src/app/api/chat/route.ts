@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
+export const dynamic = "force-dynamic";
+
 interface ChatMessage {
   role: "user" | "assistant";
   content: string;
@@ -9,11 +11,13 @@ export async function POST(req: NextRequest) {
   let topic = "";
   let message = "";
   let history: ChatMessage[] = [];
+  let clientApiKey = "";
   try {
     const body = await req.json();
     topic = String(body.topic || "this topic");
     message = String(body.message || "").trim();
     history = Array.isArray(body.history) ? body.history.slice(-6) : [];
+    clientApiKey = String(body.apiKey || "").trim();
   } catch {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
@@ -22,10 +26,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Message is required" }, { status: 400 });
   }
 
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey || apiKey === "your_gemini_api_key_here") {
+  const serverKey = (process.env.GEMINI_API_KEY || "").trim();
+  const effectiveKey =
+    clientApiKey ||
+    (serverKey && serverKey !== "your_gemini_api_key_here" ? serverKey : "");
+
+  if (!effectiveKey) {
     return NextResponse.json({
-      reply: `Great question about ${topic}! Add your free GEMINI_API_KEY in Vercel Environment Variables to unlock live AI tutor explanations, or click any clue's sparkle icon to reveal its built-in fun fact.`,
+      reply: `Add your free GEMINI_API_KEY in Vercel Environment Variables (and Redeploy) or click the API Key button above to chat live with the AI tutor about ${topic}!`,
       source: "fallback",
     });
   }
@@ -42,34 +50,39 @@ Answer in English in exactly 2 to 3 crisp, engaging sentences that add memorable
     { role: "user", parts: [{ text: message }] },
   ];
 
-  try {
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemPrompt }] },
-          contents,
-          generationConfig: {
-            temperature: 0.7,
-            maxOutputTokens: 200,
-          },
-        }),
+  const models = ["gemini-2.5-flash", "gemini-2.0-flash"];
+  for (const model of models) {
+    try {
+      const response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(effectiveKey)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          cache: "no-store",
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            contents,
+            generationConfig: {
+              temperature: 0.7,
+              maxOutputTokens: 220,
+            },
+          }),
+        }
+      );
+
+      if (!response.ok) continue;
+      const data = await response.json();
+      const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+      if (reply) {
+        return NextResponse.json({ reply, source: "gemini" });
       }
-    );
-
-    if (!response.ok) throw new Error(`Gemini HTTP ${response.status}`);
-    const data = await response.json();
-    const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-    if (!reply) throw new Error("Empty reply");
-
-    return NextResponse.json({ reply, source: "gemini" });
-  } catch (err) {
-    console.error("Chat fallback:", err);
-    return NextResponse.json({
-      reply: `I had trouble reaching the AI tutor right now, but keep going with the ${topic} crossword—you're doing great!`,
-      source: "fallback",
-    });
+    } catch {
+      // try next model
+    }
   }
+
+  return NextResponse.json({
+    reply: `I couldn't reach Gemini right now—please double-check your GEMINI_API_KEY and try again!`,
+    source: "fallback",
+  });
 }

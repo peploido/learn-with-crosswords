@@ -5,55 +5,88 @@ export interface FallbackTopic {
   clues: ClueInput[];
 }
 
+export const STARTER_TOPICS = [
+  "Ancient Egypt",
+  "Italian Cuisine",
+  "Space Exploration",
+  "Ocean Wonders",
+  "World Capitals",
+];
+
 export const FALLBACK_TOPICS: Record<string, FallbackTopic> = {
-  "harry potter": {
-    topic: "Harry Potter Books",
+  egypt: {
+    topic: "Ancient Egypt",
     clues: [
-      { answer: "HOGWARTS", clue: "The magical Scottish school attended by young wizards", funFact: "Its motto is 'Draco dormiens nunquam titillandus' — never tickle a sleeping dragon." },
-      { answer: "QUIDDITCH", clue: "Wizarding sport played on flying broomsticks", funFact: "J.K. Rowling invented the game after an argument in a Manchester hotel room." },
-      { answer: "HEDWIG", clue: "Harry's loyal snowy owl", funFact: "Hedwig was a birthday gift from Hagrid in Diagon Alley." },
-      { answer: "VOLDEMORT", clue: "The dark wizard whose name most fear to speak", funFact: "His name loosely translates from French as 'flight of death'." },
-      { answer: "HAGRID", clue: "Half-giant Keeper of Keys and Grounds", funFact: "He has a soft spot for dangerous magical creatures like dragons and Blast-Ended Skrewts." },
-      { answer: "GRYFFINDOR", clue: "Hogwarts house symbolized by a lion", funFact: "Founded by Godric Gryffindor, it values bravery, nerve, and chivalry." },
-      { answer: "WAND", clue: "Magical wooden focus that chooses the wizard", funFact: "Harry's holly wand shares a phoenix feather core with Voldemort's." },
-      { answer: "DOBBY", clue: "Free house-elf who loves wearing socks", funFact: "Dobby was freed when Harry tricked Lucius Malfoy into handing him a sock." },
+      { answer: "PYRAMID", clue: "Monumental triangular stone tomb built for pharaohs", funFact: "The Great Pyramid of Giza was the tallest human-made structure on Earth for over 3,800 years." },
+      { answer: "PHARAOH", clue: "Ruler of ancient Egypt considered a living god", funFact: "The word originally meant 'Great House', referring to the royal palace." },
+      { answer: "NILE", clue: "Longest African river that sustained Egyptian crops", funFact: "Annual flooding left behind rich black silt that made desert farming possible." },
+      { answer: "SPHINX", clue: "Limestone statue with a lion body and human head", funFact: "It faces directly east toward the rising sun on the Giza plateau." },
+      { answer: "PAPYRUS", clue: "Reed plant pressed into early writing sheets", funFact: "Ancient Egyptians also used papyrus stalks to weave boats, sandals, and baskets." },
+      { answer: "MUMMY", clue: "Preserved body wrapped in linen for the afterlife", funFact: "Embalming a royal body took about 70 days using natural natron salt." },
+      { answer: "SCARAB", clue: "Sacred beetle symbol of rebirth and the morning sun", funFact: "Egyptians wore scarab amulets for protection and placed them over the heart in tombs." },
+      { answer: "OSIRIS", clue: "Green-skinned god of the underworld and harvest", funFact: "He was one of the most widely worshipped deities throughout Egyptian history." },
     ],
   },
-  twilight: {
-    topic: "Twilight Movie",
+  italian: {
+    topic: "Italian Cuisine",
     clues: [
-      { answer: "FORKS", clue: "Rainy Washington town where the story takes place", funFact: "Real-life Forks receives over 100 inches of rain every year." },
-      { answer: "EDWARD", clue: "Century-old vampire who sparkles in the sun", funFact: "Edward Cullen can read the minds of almost everyone except Bella." },
-      { answer: "BELLA", clue: "Teenager who moves from Phoenix to live with her dad", funFact: "Kristen Stewart wore brown contact lenses to match Bella's eyes from the book." },
-      { answer: "CULLEN", clue: "Last name of the 'vegetarian' vampire family", funFact: "The Cullens hunt only animals so they can live peacefully among humans." },
-      { answer: "JACOB", clue: "Bella's childhood friend from the Quileute reservation", funFact: "Jacob loves rebuilding vintage motorcycles and a red Volkswagen Rabbit." },
-      { answer: "VOLTURI", clue: "Ancient Italian coven that enforces vampire laws", funFact: "They live beneath the historic Tuscan hill town of Volterra." },
-      { answer: "VAMPIRE", clue: "Immortal supernatural creature with marble-like skin", funFact: "In Twilight lore, vampires don't burn in sunlight—their skin shimmers like diamonds." },
-      { answer: "CHARLIE", clue: "Bella's father and the local Chief of Police", funFact: "Charlie's favorite dinner is usually served at the local Forks Diner." },
+      { answer: "RISOTTO", clue: "Creamy northern rice dish stirred slowly with broth", funFact: "Arborio and Carnaroli rice release starch that creates risotto's signature velvety texture." },
+      { answer: "ESPRESSO", clue: "Concentrated coffee brewed under high pressure", funFact: "In Italy, espresso is traditionally drunk standing at the bar in just a few sips." },
+      { answer: "TIRAMISU", clue: "Layered coffee dessert whose name means 'pick me up'", funFact: "It originated in the Veneto region in the late 1960s using mascarpone and ladyfingers." },
+      { answer: "PESTO", clue: "Vibrant green sauce made from basil, garlic, and pine nuts", funFact: "The name comes from the Genoese verb 'pestare', meaning to crush in a mortar." },
+      { answer: "GNOCCHI", clue: "Soft pillowy dumplings often made with potatoes", funFact: "In Rome, Thursday is traditionally known as gnocchi day ('Giovedì gnocchi')." },
+      { answer: "MOZZARELLA", clue: "Fresh stretched-curd cheese essential for pizza", funFact: "Authentic Mozzarella di Bufala comes from water buffalo milk in southern Italy." },
+      { answer: "GELATO", clue: "Dense, slow-churned Italian frozen dessert", funFact: "Gelato has less air and is served slightly warmer than ice cream, intensifying its flavor." },
+      { answer: "OLIVE", clue: "Mediterranean fruit pressed for golden cooking oil", funFact: "Italy produces over 500 distinct varieties of olives across its regions." },
     ],
   },
-  poland: {
-    topic: "Partitions of Poland",
+  space: {
+    topic: "Space Exploration",
     clues: [
-      { answer: "PRUSSIA", clue: "German kingdom led by Frederick the Great in the partitions", funFact: "Prussia initiated the idea of the First Partition in 1772 to link its territories." },
-      { answer: "RUSSIA", clue: "Empire ruled by Catherine the Great that took eastern lands", funFact: "The Russian Empire gained the largest share of territory across all three partitions." },
-      { answer: "AUSTRIA", clue: "Habsburg empire that annexed southern Poland (Galicia)", funFact: "Empress Maria Theresa reportedly wept over the partition, yet still signed the treaty." },
-      { answer: "WARSAW", clue: "Historic Polish capital captured during the uprising", funFact: "Following the third partition, Warsaw briefly fell under Prussian administration." },
-      { answer: "KOSCIUSZKO", clue: "Polish general who led the 1794 uprising", funFact: "Tadeusz Kościuszko had previously fought as a hero in the American Revolutionary War." },
-      { answer: "COMMONWEALTH", clue: "The Polish-Lithuanian union dissolved in 1795", funFact: "It was once one of the largest and most populous countries in Europe." },
-      { answer: "SEJM", clue: "The historic Polish parliament pressured to ratify treaties", funFact: "The Four-Year Sejm passed the famous Constitution of May 3, 1791." },
-      { answer: "FREEDOM", clue: "What Poland regained 123 years later in 1918", funFact: "Independence Day is celebrated every November 11 across Poland." },
+      { answer: "APOLLO", clue: "NASA program that first landed humans on the Moon", funFact: "Apollo 11 landed on the Sea of Tranquility on July 20, 1969." },
+      { answer: "ORBIT", clue: "Curved path a satellite follows around a planet", funFact: "The International Space Station completes roughly 16 orbits around Earth every day." },
+      { answer: "ROVER", clue: "Robotic wheeled vehicle that explores Martian soil", funFact: "NASA's Perseverance rover carried a small helicopter named Ingenuity to Mars." },
+      { answer: "NEBULA", clue: "Giant glowing cloud of interstellar gas and dust", funFact: "Nebulae are often called stellar nurseries because new stars form inside them." },
+      { answer: "GRAVITY", clue: "Invisible force keeping planets circling the Sun", funFact: "On the Moon, gravity is only about one-sixth as strong as on Earth." },
+      { answer: "ROCKET", clue: "Powerful launch vehicle that escapes Earth's atmosphere", funFact: "To reach orbit, a rocket must accelerate to about 28,000 kilometers per hour." },
+      { answer: "SATURN", clue: "Gas giant famous for its icy, glittering rings", funFact: "Saturn's average density is lower than liquid water." },
+      { answer: "TELESCOPE", clue: "Optical instrument used to observe distant galaxies", funFact: "The James Webb Space Telescope orbits the Sun a million miles beyond Earth." },
+    ],
+  },
+  ocean: {
+    topic: "Ocean Wonders",
+    clues: [
+      { answer: "CORAL", clue: "Living marine organism that builds colorful reefs", funFact: "Although they look like plants, corals are colonies of tiny animals related to jellyfish." },
+      { answer: "TRENCH", clue: "Deepest type of canyon on the ocean floor", funFact: "The Mariana Trench plunges nearly 11 kilometers beneath the Pacific surface." },
+      { answer: "OCTOPUS", clue: "Clever eight-armed sea creature with three hearts", funFact: "Octopuses have blue copper-based blood and can change skin color in milliseconds." },
+      { answer: "WHALE", clue: "Largest mammal on Earth, known for haunting songs", funFact: "A blue whale's tongue alone can weigh as much as an elephant." },
+      { answer: "PLANKTON", clue: "Microscopic drifting life that feeds marine food webs", funFact: "Photosynthetic plankton produce more than half of the oxygen we breathe." },
+      { answer: "TIDE", clue: "Daily rise and fall of sea levels pulled by the Moon", funFact: "The Bay of Fundy in Canada experiences tidal shifts of up to 16 meters." },
+      { answer: "KELP", clue: "Tall underwater seaweed forming lush marine forests", funFact: "Giant kelp can grow up to half a meter in a single day under sunny waters." },
+      { answer: "DOLPHIN", clue: "Playful marine mammal that navigates via echolocation", funFact: "Dolphins give each other unique signature whistles that work like names." },
+    ],
+  },
+  capitals: {
+    topic: "World Capitals",
+    clues: [
+      { answer: "TOKYO", clue: "Bustling Japanese capital on Honshu island", funFact: "Formerly called Edo, Tokyo is the most populous metropolitan area in the world." },
+      { answer: "PARIS", clue: "French capital bisected by the Seine River", funFact: "Paris has over 30 bridges spanning the Seine, with Pont Neuf ironically being the oldest." },
+      { answer: "OTTAWA", clue: "Canadian capital famous for its frozen winter canal", funFact: "The Rideau Canal becomes a 7.8-kilometer public skating rink every winter." },
+      { answer: "LISBON", clue: "Hilly Portuguese capital known for yellow trams", funFact: "Lisbon is one of the oldest cities in Western Europe, predating Rome by centuries." },
+      { answer: "NAIROBI", clue: "Kenyan capital with a wildlife national park inside it", funFact: "Lions, giraffes, and rhinos roam just minutes from Nairobi's skyscrapers." },
+      { answer: "VIENNA", clue: "Austrian capital celebrated for classical music and cafes", funFact: "Mozart, Beethoven, and Haydn all composed masterpieces in Vienna." },
+      { answer: "SEOUL", clue: "High-tech South Korean capital framed by mountains", funFact: "Five grand Joseon-era palaces still stand amid Seoul's modern skyline." },
+      { answer: "ATHENS", clue: "Greek capital crowned by the ancient Acropolis", funFact: "Named after the goddess Athena, it is widely considered the birthplace of democracy." },
     ],
   },
 };
 
-export function pickFallbackTopic(query: string): FallbackTopic {
+export function matchDemoTopic(query: string): FallbackTopic | null {
   const q = query.toLowerCase();
-  if (q.includes("harry") || q.includes("potter") || q.includes("hogwarts")) {
-    return FALLBACK_TOPICS["harry potter"];
-  }
-  if (q.includes("twilight") || q.includes("edward") || q.includes("bella") || q.includes("twiglight")) {
-    return FALLBACK_TOPICS["twilight"];
-  }
-  return FALLBACK_TOPICS["poland"];
+  if (q.includes("egypt") || q.includes("egipt") || q.includes("pyramid")) return FALLBACK_TOPICS.egypt;
+  if (q.includes("italian") || q.includes("italy") || q.includes("cuisine") || q.includes("pasta") || q.includes("pizza")) return FALLBACK_TOPICS.italian;
+  if (q.includes("space") || q.includes("kosmos") || q.includes("planet") || q.includes("nasa")) return FALLBACK_TOPICS.space;
+  if (q.includes("ocean") || q.includes("sea") || q.includes("morze") || q.includes("marine")) return FALLBACK_TOPICS.ocean;
+  if (q.includes("capital") || q.includes("stolic") || q.includes("world")) return FALLBACK_TOPICS.capitals;
+  return null;
 }

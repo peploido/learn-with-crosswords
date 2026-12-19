@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import {
   buildCrossword,
   CrosswordGrid,
   PlacedWord,
 } from "@/lib/crosswordBuilder";
+import { STARTER_TOPICS } from "@/data/fallbackCrosswords";
 import {
   Search,
   Sparkles,
@@ -16,6 +17,9 @@ import {
   MessageSquare,
   Trophy,
   Loader2,
+  AlertCircle,
+  KeyRound,
+  X,
 } from "lucide-react";
 
 interface ChatMsg {
@@ -23,17 +27,14 @@ interface ChatMsg {
   content: string;
 }
 
-const SUGGESTED_TOPICS = [
-  "Partitions of Poland",
-  "Harry Potter Books",
-  "Twilight Movie",
-  "Solar System",
-];
+const KEY_STORAGE = "learn_crosswords_gemini_key";
 
 export default function CrosswordApp() {
   const [topicInput, setTopicInput] = useState("");
   const [activeTopic, setActiveTopic] = useState("");
   const [aiSource, setAiSource] = useState<"gemini" | "fallback" | null>(null);
+  const [warningMsg, setWarningMsg] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   const [grid, setGrid] = useState<CrosswordGrid | null>(null);
@@ -43,6 +44,11 @@ export default function CrosswordApp() {
   const [direction, setDirection] = useState<"across" | "down">("across");
   const [solved, setSolved] = useState(false);
 
+  // Optional browser API key fallback
+  const [apiKey, setApiKey] = useState("");
+  const [keyModalOpen, setKeyModalOpen] = useState(false);
+  const [keyDraft, setKeyDraft] = useState("");
+
   // AI Tutor Chat
   const [chatMessages, setChatMessages] = useState<ChatMsg[]>([]);
   const [chatInput, setChatInput] = useState("");
@@ -50,36 +56,86 @@ export default function CrosswordApp() {
 
   const inputRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(KEY_STORAGE) || "";
+      if (saved) {
+        setApiKey(saved);
+        setKeyDraft(saved);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  function saveApiKey() {
+    const trimmed = keyDraft.trim();
+    setApiKey(trimmed);
+    try {
+      if (trimmed) {
+        localStorage.setItem(KEY_STORAGE, trimmed);
+      } else {
+        localStorage.removeItem(KEY_STORAGE);
+      }
+    } catch {
+      // ignore
+    }
+    setKeyModalOpen(false);
+    setErrorMsg(null);
+  }
+
   async function generateForTopic(topic: string) {
     const clean = topic.trim();
     if (!clean) return;
     setLoading(true);
+    setErrorMsg(null);
+    setWarningMsg(null);
     setSolved(false);
     setCheckedStatus({});
     setUserLetters({});
     setSelectedCell(null);
+
     try {
       const res = await fetch("/api/crossword", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ topic: clean }),
+        cache: "no-store",
+        body: JSON.stringify({
+          topic: clean,
+          apiKey: apiKey || undefined,
+        }),
       });
       const data = await res.json();
+
+      if (!res.ok) {
+        setErrorMsg(data.error || "Could not generate crossword for this topic.");
+        return;
+      }
+
       const built = buildCrossword(data.clues || []);
+      if (built.words.length === 0) {
+        setErrorMsg("Could not assemble a crossword grid from the generated words. Please try again.");
+        return;
+      }
+
       setGrid(built);
       setActiveTopic(data.topic || clean);
       setAiSource(data.source || "fallback");
+      setWarningMsg(data.warning || null);
       setChatMessages([
         {
           role: "assistant",
-          content: `Welcome! I built a crossword about "${data.topic || clean}". Click any clue or ask me anything here, and I'll share 2 quick extra sentences to help it stick!`,
+          content: `Welcome! I built a crossword about "${data.topic || clean}". Click any clue's sparkle icon or ask me anything here, and I'll share 2 quick extra sentences to help it stick!`,
         },
       ]);
-      if (built.words.length > 0) {
-        const first = built.words[0];
-        setSelectedCell({ r: first.row, c: first.col });
-        setDirection(first.direction);
-      }
+
+      const first = built.words[0];
+      setSelectedCell({ r: first.row, c: first.col });
+      setDirection(first.direction);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Network error while generating crossword."
+      );
     } finally {
       setLoading(false);
     }
@@ -222,7 +278,6 @@ export default function CrosswordApp() {
       });
       checkIfSolved(next);
 
-      // Auto-advance along active word
       const active = getActiveWord();
       if (active) {
         const nr = active.direction === "down" ? r + 1 : r;
@@ -239,7 +294,6 @@ export default function CrosswordApp() {
     const active = getActiveWord();
     if (!active) return;
 
-    // Reveal the first empty or incorrect letter in the active word
     for (let i = 0; i < active.answer.length; i++) {
       const r = active.direction === "across" ? active.row : active.row + i;
       const c = active.direction === "across" ? active.col + i : active.col;
@@ -282,10 +336,12 @@ export default function CrosswordApp() {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        cache: "no-store",
         body: JSON.stringify({
           topic: activeTopic,
           message: clean,
           history: chatMessages,
+          apiKey: apiKey || undefined,
         }),
       });
       const data = await res.json();
@@ -323,8 +379,16 @@ export default function CrosswordApp() {
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-indigo-50/40 to-amber-50/40 text-slate-900">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
         {/* Top Bar */}
-        <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-          <div className="flex items-center gap-3">
+        <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+          <button
+            type="button"
+            onClick={() => {
+              setGrid(null);
+              setErrorMsg(null);
+              setWarningMsg(null);
+            }}
+            className="flex items-center gap-3 text-left"
+          >
             <div className="w-11 h-11 rounded-2xl bg-indigo-600 text-white grid grid-cols-2 grid-rows-2 p-2 gap-1 shadow-md">
               <span className="bg-white rounded-[2px]" />
               <span className="bg-indigo-300 rounded-[2px]" />
@@ -339,39 +403,89 @@ export default function CrosswordApp() {
                 Turn any topic into an interactive puzzle + AI tutor
               </p>
             </div>
-          </div>
+          </button>
 
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              generateForTopic(topicInput);
-            }}
-            className="flex items-center gap-2 w-full sm:w-auto"
-          >
-            <div className="relative flex-1 sm:w-72">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={topicInput}
-                onChange={(e) => setTopicInput(e.target.value)}
-                placeholder="Any topic (e.g. Harry Potter...)"
-                className="w-full pl-10 pr-3 py-2.5 rounded-xl border border-slate-200 bg-white shadow-sm text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              />
+          <div className="flex items-center gap-2 w-full md:w-auto">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                generateForTopic(topicInput);
+              }}
+              className="flex items-center gap-2 flex-1 md:flex-initial"
+            >
+              <div className="relative flex-1 md:w-72">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={topicInput}
+                  onChange={(e) => setTopicInput(e.target.value)}
+                  placeholder="Type ANY topic (e.g. Jazz, Mars...)"
+                  className="w-full pl-10 pr-3 py-2.5 rounded-xl border border-slate-200 bg-white shadow-sm text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={loading || !topicInput.trim()}
+                className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-sm font-semibold shadow-sm inline-flex items-center gap-2 transition shrink-0"
+              >
+                {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+                Generate
+              </button>
+            </form>
+
+            <button
+              type="button"
+              onClick={() => setKeyModalOpen(true)}
+              title="Set optional Gemini API Key"
+              className={`px-3 py-2.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition shrink-0 ${
+                apiKey
+                  ? "bg-emerald-50 border-emerald-200 text-emerald-700"
+                  : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
+              }`}
+            >
+              <KeyRound className="w-4 h-4" />
+              <span className="hidden sm:inline">{apiKey ? "Key Set" : "API Key"}</span>
+            </button>
+          </div>
+        </header>
+
+        {/* Error Banner */}
+        {errorMsg && (
+          <div className="mb-5 bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl p-4 flex items-start justify-between gap-3 shadow-sm">
+            <div className="flex items-start gap-2.5 text-sm">
+              <AlertCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+              <div>
+                <p className="font-bold">Could not generate live crossword</p>
+                <p className="mt-0.5 text-rose-700">{errorMsg}</p>
+              </div>
             </div>
             <button
-              type="submit"
-              disabled={loading || !topicInput.trim()}
-              className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-sm font-semibold shadow-sm inline-flex items-center gap-2 transition"
+              type="button"
+              onClick={() => setKeyModalOpen(true)}
+              className="shrink-0 px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-bold hover:bg-rose-700"
             >
-              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-              Generate
+              Add API Key
             </button>
-          </form>
-        </header>
+          </div>
+        )}
+
+        {/* Warning Banner (Demo Mode) */}
+        {warningMsg && (
+          <div className="mb-5 bg-amber-50 border border-amber-200 text-amber-900 rounded-2xl p-3.5 flex items-center justify-between gap-3 text-xs sm:text-sm">
+            <span>{warningMsg}</span>
+            <button
+              type="button"
+              onClick={() => setKeyModalOpen(true)}
+              className="shrink-0 px-3 py-1.5 rounded-lg bg-amber-500 text-white text-xs font-bold hover:bg-amber-600"
+            >
+              Set Key
+            </button>
+          </div>
+        )}
 
         {/* Empty / Start State */}
         {!grid && !loading && (
-          <div className="max-w-2xl mx-auto text-center py-16 sm:py-24 space-y-6">
+          <div className="max-w-2xl mx-auto text-center py-14 sm:py-20 space-y-6">
             <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-indigo-100 text-indigo-700 text-xs font-bold uppercase tracking-wide">
               <Sparkles className="w-3.5 h-3.5" /> AI-Powered Active Recall
             </span>
@@ -379,12 +493,13 @@ export default function CrosswordApp() {
               What do you want to <span className="text-indigo-600">master today</span>?
             </h2>
             <p className="text-slate-600 text-base sm:text-lg max-w-lg mx-auto">
-              Type any historical event, movie, book series, or science topic. Solve the crossword with your keyboard or mouse, use hints when stuck, and ask the AI tutor for extra context.
+              Type any historical event, science subject, cuisine, or pop-culture topic. Solve the crossword with your keyboard or mouse, use hints when stuck, and ask the AI tutor for extra context.
             </p>
             <div className="flex flex-wrap justify-center gap-2.5 pt-2">
-              {SUGGESTED_TOPICS.map((t) => (
+              {STARTER_TOPICS.map((t) => (
                 <button
                   key={t}
+                  type="button"
                   onClick={() => {
                     setTopicInput(t);
                     generateForTopic(t);
@@ -402,7 +517,7 @@ export default function CrosswordApp() {
         {loading && (
           <div className="py-24 flex flex-col items-center gap-3 text-slate-600">
             <Loader2 className="w-10 h-10 text-indigo-600 animate-spin" />
-            <p className="font-semibold">Building your crossword grid & clues...</p>
+            <p className="font-semibold">Generating your custom crossword &amp; clues...</p>
           </div>
         )}
 
@@ -416,7 +531,13 @@ export default function CrosswordApp() {
                   <div className="flex items-center gap-2">
                     <h2 className="font-bold text-lg text-slate-900">{activeTopic}</h2>
                     {aiSource && (
-                      <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                      <span
+                        className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
+                          aiSource === "gemini"
+                            ? "bg-emerald-100 text-emerald-700"
+                            : "bg-amber-100 text-amber-800"
+                        }`}
+                      >
                         {aiSource === "gemini" ? "Live Gemini AI" : "Demo Mode"}
                       </span>
                     )}
@@ -433,18 +554,21 @@ export default function CrosswordApp() {
 
                 <div className="flex items-center gap-2">
                   <button
+                    type="button"
                     onClick={revealHint}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 text-xs font-bold transition"
                   >
                     <Lightbulb className="w-3.5 h-3.5" /> Hint
                   </button>
                   <button
+                    type="button"
                     onClick={checkGrid}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-xs font-bold transition"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" /> Check
                   </button>
                   <button
+                    type="button"
                     onClick={() => {
                       setUserLetters({});
                       setCheckedStatus({});
@@ -470,6 +594,7 @@ export default function CrosswordApp() {
                     </div>
                   </div>
                   <button
+                    type="button"
                     onClick={() => generateForTopic(activeTopic)}
                     className="px-3 py-1.5 rounded-lg bg-white text-emerald-700 text-xs font-bold"
                   >
@@ -652,6 +777,65 @@ export default function CrosswordApp() {
           </div>
         )}
       </div>
+
+      {/* API Key Modal */}
+      {keyModalOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setKeyModalOpen(false)}
+        >
+          <div
+            className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="font-bold text-lg text-slate-900 flex items-center gap-2">
+                <KeyRound className="w-5 h-5 text-indigo-600" /> Gemini API Key
+              </h3>
+              <button
+                type="button"
+                onClick={() => setKeyModalOpen(false)}
+                className="p-1.5 rounded-lg hover:bg-slate-100"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              For production on Vercel, set <strong>GEMINI_API_KEY</strong> in{" "}
+              <em>Project Settings → Environment Variables</em> and{" "}
+              <strong>Redeploy</strong>. You can also paste a key here to test immediately in your browser (saved locally only).
+            </p>
+            <input
+              type="password"
+              value={keyDraft}
+              onChange={(e) => setKeyDraft(e.target.value)}
+              placeholder="AIza..."
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setKeyDraft("");
+                  setApiKey("");
+                  try { localStorage.removeItem(KEY_STORAGE); } catch {}
+                  setKeyModalOpen(false);
+                }}
+                className="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100"
+              >
+                Clear
+              </button>
+              <button
+                type="button"
+                onClick={saveApiKey}
+                className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold"
+              >
+                Save Key
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

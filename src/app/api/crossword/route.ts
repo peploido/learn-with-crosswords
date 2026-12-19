@@ -1,88 +1,173 @@
 import { NextRequest, NextResponse } from "next/server";
-import { pickFallbackTopic } from "@/data/fallbackCrosswords";
+import { matchDemoTopic } from "@/data/fallbackCrosswords";
+
+export const dynamic = "force-dynamic";
+
+function stripCodeFences(raw: string): string {
+  return raw
+    .trim()
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/i, "")
+    .trim();
+}
+
+async function callGemini(apiKey: string, topic: string) {
+  const models = ["gemini-2.5-flash", "gemini-2.0-flash"];
+
+  const systemPrompt = `You are an educational crossword puzzle designer.
+Given ANY topic (written in English, Polish, or any other language), generate an ENGLISH crossword word list to help the user learn key facts about that topic.
+Rules:
+- Return exactly 10 items.
+- Each "answer" MUST be a single uppercase English word (letters A-Z only, NO spaces, NO hyphens, NO numbers, NO accents), length 4 to 12 letters.
+- Pick words that share common vowels (A, E, I, O, U) and consonants (R, S, T, N, L) so they intersect well in a crossword grid.
+- Each "clue" must be clear, educational, and concise (under 14 words).
+- Each "funFact" must be 1 to 2 short engaging sentences with extra context.`;
+
+  const userPrompt = `Create a crossword puzzle for the topic: "${topic}".`;
+
+  const responseSchema = {
+    type: "OBJECT",
+    properties: {
+      title: { type: "STRING" },
+      clues: {
+        type: "ARRAY",
+        items: {
+          type: "OBJECT",
+          properties: {
+            answer: { type: "STRING" },
+            clue: { type: "STRING" },
+            funFact: { type: "STRING" },
+          },
+          required: ["answer", "clue", "funFact"],
+        },
+      },
+    },
+    required: ["title", "clues"],
+  };
+
+  let lastError = "Unknown Gemini error";
+
+  for (const model of models) {
+    try {
+      const response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          cache: "no-store",
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+            generationConfig: {
+              responseMimeType: "application/json",
+              responseSchema,
+              temperature: 0.75,
+            },
+          }),
+        }
+      );
+
+      if (!response.ok) {
+        const errText = await response.text().catch(() => "");
+        lastError = `${model} HTTP ${response.status}: ${errText.slice(0, 180)}`;
+        continue;
+      }
+
+      const data = await response.json();
+      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!rawText) {
+        lastError = `${model} returned empty content`;
+        continue;
+      }
+
+      const parsed = JSON.parse(stripCodeFences(rawText));
+      if (!Array.isArray(parsed.clues) || parsed.clues.length < 4) {
+        lastError = `${model} returned too few clues`;
+        continue;
+      }
+
+      return {
+        ok: true as const,
+        topic: String(parsed.title || topic),
+        clues: parsed.clues,
+        model,
+      };
+    } catch (e) {
+      lastError = e instanceof Error ? e.message : String(e);
+    }
+  }
+
+  return { ok: false as const, error: lastError };
+}
 
 export async function POST(req: NextRequest) {
   let topic = "";
+  let clientApiKey = "";
   try {
     const body = await req.json();
     topic = String(body.topic || "").trim();
+    clientApiKey = String(body.apiKey || "").trim();
   } catch {
-    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
 
   if (!topic) {
-    return NextResponse.json({ error: "Topic is required" }, { status: 400 });
+    return NextResponse.json({ error: "Please enter a topic." }, { status: 400 });
   }
 
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey || apiKey === "your_gemini_api_key_here") {
-    const fb = pickFallbackTopic(topic);
-    return NextResponse.json({
-      topic: fb.topic,
-      clues: fb.clues,
-      source: "fallback",
-    });
-  }
+  const serverKey = (process.env.GEMINI_API_KEY || "").trim();
+  const effectiveKey =
+    clientApiKey ||
+    (serverKey && serverKey !== "your_gemini_api_key_here" ? serverKey : "");
 
-  const systemPrompt = `You are an educational crossword puzzle designer.
-Given any topic (in English or Polish), generate a clean ENGLISH crossword word list to help the user learn key facts about that topic.
-Rules:
-- Return exactly 9 items.
-- Each "answer" MUST be a single uppercase English word (letters A-Z only, NO spaces, NO hyphens, NO numbers, NO accents), length 4 to 12 letters.
-- Choose answers that share common vowels (A, E, I, O, U) and consonants (R, S, T, N, L) so they intersect easily in a crossword.
-- Each "clue" should be clear, educational, and concise (under 14 words).
-- Each "funFact" should be 1–2 short sentences giving extra learning context.
-- Return ONLY valid JSON matching the schema.`;
-
-  const userPrompt = `Topic: "${topic}"
-
-Return JSON:
-{
-  "title": "Clean English title for this topic",
-  "clues": [
-    { "answer": "WORD", "clue": "Short educational clue", "funFact": "One short extra fact." }
-  ]
-}`;
-
-  try {
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemPrompt }] },
-          contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-          generationConfig: {
-            responseMimeType: "application/json",
-            temperature: 0.7,
-          },
-        }),
-      }
-    );
-
-    if (!response.ok) throw new Error(`Gemini HTTP ${response.status}`);
-    const data = await response.json();
-    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!rawText) throw new Error("Empty Gemini response");
-
-    const parsed = JSON.parse(rawText);
-    if (!Array.isArray(parsed.clues) || parsed.clues.length < 4) {
-      throw new Error("Insufficient clues returned");
+  // 1. If we have a Gemini API key, generate dynamically for ANY topic!
+  if (effectiveKey) {
+    const aiResult = await callGemini(effectiveKey, topic);
+    if (aiResult.ok) {
+      return NextResponse.json({
+        topic: aiResult.topic,
+        clues: aiResult.clues,
+        source: "gemini",
+        model: aiResult.model,
+      });
     }
 
+    // If API key failed, check if there's a matching demo topic, otherwise return real error!
+    const demo = matchDemoTopic(topic);
+    if (demo) {
+      return NextResponse.json({
+        topic: demo.topic,
+        clues: demo.clues,
+        source: "fallback",
+        warning: `Gemini API failed (${aiResult.error}). Showing built-in demo for "${demo.topic}".`,
+      });
+    }
+
+    return NextResponse.json(
+      {
+        error: `Gemini API error: ${aiResult.error}. Please check your GEMINI_API_KEY.`,
+      },
+      { status: 502 }
+    );
+  }
+
+  // 2. No API key configured: serve matching starter demo or clearly explain how to enable custom topics
+  const demo = matchDemoTopic(topic);
+  if (demo) {
     return NextResponse.json({
-      topic: String(parsed.title || topic),
-      clues: parsed.clues,
-      source: "gemini",
-    });
-  } catch (err) {
-    console.error("Crossword fallback:", err);
-    const fb = pickFallbackTopic(topic);
-    return NextResponse.json({
-      topic: fb.topic,
-      clues: fb.clues,
+      topic: demo.topic,
+      clues: demo.clues,
       source: "fallback",
+      warning:
+        "Running in Demo Mode (no GEMINI_API_KEY found). Add GEMINI_API_KEY in Vercel Settings -> Environment Variables (and Redeploy) or click API Key above to generate crosswords for ANY custom topic.",
     });
   }
+
+  return NextResponse.json(
+    {
+      error:
+        "No GEMINI_API_KEY configured! To generate custom crosswords for any topic, add GEMINI_API_KEY in Vercel (Settings -> Environment Variables -> Redeploy) or click the 'API Key' button in the top right.",
+    },
+    { status: 400 }
+  );
 }
