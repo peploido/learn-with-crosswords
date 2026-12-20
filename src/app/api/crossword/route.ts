@@ -12,7 +12,7 @@ function stripCodeFences(raw: string): string {
 }
 
 async function callGemini(apiKey: string, topic: string) {
-  const models = ["gemini-3.8-flash", "gemini-2.5-flash"];
+const models = ["gemini-3.5-flash-lite"];
 
   const systemPrompt = `You are an educational crossword puzzle designer.
 Given ANY topic (written in English, Polish, or any other language), generate an ENGLISH crossword word list to help the user learn key facts about that topic.
