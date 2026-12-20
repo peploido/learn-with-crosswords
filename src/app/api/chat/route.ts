@@ -54,7 +54,7 @@ Answer in English in exactly 2 to 3 crisp, engaging sentences that add memorable
     { role: "user", parts: [{ text: message }] },
   ];
 
-  const models = ["gemini-3.8-flash", "gemini-2.5-flash"];
+  const models = ["gemini-3.5-flash-lite"];
   let lastError = "";
 
   for (const model of models) {
